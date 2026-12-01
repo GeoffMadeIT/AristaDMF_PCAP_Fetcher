@@ -71,6 +71,16 @@ Exit codes: 0 ok, 2 usage/config error, 3 some requests failed (capture incomple
   controller-only `policy` / `filter-interface` / `event` predicates are not used (put raw clauses in a
   query's `extra:` if you need others, e.g. `outer vlan 100`).
 
+## Vendored `time_windows.py`
+
+`dmfcap/time_windows.py` is a verbatim copy of `time_windows.py` from the private
+VPNLogAssistant repo, which remains the only place it is developed. Do not edit the copy: a test
+fails if it changes. Provenance (upstream commit + hash) is in `dmfcap/time_windows.upstream.json`.
+
+    python scripts/sync_time_windows.py              # offline integrity check
+    python scripts/sync_time_windows.py --upstream   # is upstream newer? (needs GITHUB_TOKEN or gh)
+    python scripts/sync_time_windows.py --update     # pull upstream's version and record its commit
+
 ## Tests
 
     python -m pytest tests -q
