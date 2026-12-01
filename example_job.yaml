@@ -1,0 +1,71 @@
+# dmfcap job file. Credentials are NOT stored here: set DMF_USER + DMF_PASSWORD,
+# or DMF_TOKEN (a recorder-node auth token), in the environment.
+
+recorder:
+  hosts: [rn1.example.net, rn2.example.net]   # every recorder node is queried; results are merged + de-duplicated
+  port: 443
+  scheme: https
+  verify: true                  # true | false | /path/to/ca-bundle.pem
+  concurrency: 3                # parallel requests; be kind to the recorder
+  retries: 3
+  read_timeout: 600
+  limit_packets: 0              # Steno-Limit-Packets header; if set, a response that hits it is split smaller
+  limit_bytes: 0                # Steno-Limit-Bytes header
+  min_slice_seconds: 60         # smallest time slice a failing/over-limit request is split into
+
+# Window times are wall-clock in this zone (the "logs' local clock"); they are
+# converted to UTC for the recorder. Omit or use "local" for this machine's zone.
+timezone: America/New_York
+
+# Named IP groups: addresses, CIDRs, ranges (a-b), or other group names.
+ip_groups:
+  sbc_inside:   [10.20.0.0/24, 10.20.1.10-10.20.1.40]
+  sbc_outside:  [192.0.2.0/27]
+  sbc:          [sbc_inside, sbc_outside]          # nested
+  carrier_a:    [203.0.113.0/28]
+  carrier_b:    [198.51.100.32/28, 198.51.100.77]
+  pbx:          [10.30.0.5, 10.30.0.6]
+
+# What to pull. src/dst take group names or literal IPs/CIDRs; omit a side for "any".
+# bidirectional (default true) also queries the reverse direction, which is what
+# you want for two-way calls.
+queries:
+  - name: sbc-to-carriers
+    src: [sbc]
+    dst: [carrier_a, carrier_b]
+    protocol: udp
+  - name: pbx-media
+    src: [pbx]
+    dst: [sbc_inside]
+    # extra: "outer vlan 100"      # raw Stenographer text AND-ed into every request
+
+# How requests are broken up. Each side's networks are split into chunks, and
+# every (src chunk x dst chunk x time slice) is its own request.
+chunking:
+  max_terms_per_side: 16
+  max_query_chars: 3000
+  max_slice_minutes: 60
+
+time_style: rfc3339             # or "relative" ("after 90m ago") if your recorder rejects absolute times
+before_lookback_hours: 24       # a 'before' window needs a start; it covers this far back
+
+# RTP scoring assumptions (one capture point cannot measure one-way delay).
+rtp:
+  min_packets: 50
+  jitter_buffer_ms: 60          # emulated fixed jitter buffer; packets later than this count as lost. 0 = off
+  assumed_network_delay_ms: 40
+  assumed_endpoint_delay_ms: 20
+  interval_s: 5                 # granularity of the per-interval (worst-moment) MOS
+  poor_mos: 3.6
+  # codecs:                     # override E-model parameters per codec
+  #   G729: {ie: 11, bpl: 19.0}
+
+# Windows, in the time_windows.py format (types: between, before, after,
+# relative, previous_business_day, business_week).
+time_windows:
+  - type: between
+    start: "2026-12-01T09:00:00"
+    end: "2026-12-01T09:45:00"
+  - type: relative
+    amount: 2
+    unit: hours
